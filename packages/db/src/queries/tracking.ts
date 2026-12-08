@@ -55,7 +55,7 @@ export function deleteTitleStatus(userId: string, titleId: string): void {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-type WatchSource = "manual" | "import" | "plex" | "jellyfin" | "emby";
+type WatchSource = "manual" | "import" | "plex" | "jellyfin" | "emby" | "kodi";
 
 export interface WatchEventInput {
   watchedAt: Date;

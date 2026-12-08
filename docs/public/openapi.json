@@ -2792,7 +2792,8 @@
                 "import",
                 "plex",
                 "jellyfin",
-                "emby"
+                "emby",
+                "kodi"
               ]
             },
             "allowEmptyValue": true,
@@ -2839,7 +2840,8 @@
                               "import",
                               "plex",
                               "jellyfin",
-                              "emby"
+                              "emby",
+                              "kodi"
                             ],
                             "description": "How the watch was logged"
                           },
@@ -7346,6 +7348,7 @@
                       "plex",
                       "jellyfin",
                       "emby",
+                      "kodi",
                       "sonarr",
                       "radarr"
                     ],
@@ -7397,6 +7400,7 @@
                 "plex",
                 "jellyfin",
                 "emby",
+                "kodi",
                 "sonarr",
                 "radarr"
               ],
@@ -7439,6 +7443,7 @@
                 "plex",
                 "jellyfin",
                 "emby",
+                "kodi",
                 "sonarr",
                 "radarr"
               ],

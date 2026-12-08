@@ -204,7 +204,7 @@ export const userTitleStatus = sqliteTable(
   ],
 );
 
-const watchSourceEnum = ["manual", "import", "plex", "jellyfin", "emby"] as const;
+const watchSourceEnum = ["manual", "import", "plex", "jellyfin", "emby", "kodi"] as const;
 
 /** One viewing of a movie. Who took part is in `movieWatchParticipants`. */
 export const movieWatchEvents = sqliteTable(
