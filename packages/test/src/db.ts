@@ -136,7 +136,7 @@ export function insertTvShow(
   return { titleId, episodeIds };
 }
 
-type WatchSource = "manual" | "import" | "plex" | "jellyfin" | "emby";
+type WatchSource = "manual" | "import" | "plex" | "jellyfin" | "emby" | "kodi";
 
 /** Insert a movie watch event with a single participant. `id` sets the participant (watch) id. */
 export function insertMovieWatch(

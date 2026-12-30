@@ -29,6 +29,7 @@ export function HistoryRow({ item }: { item: WatchHistoryItem }) {
     plex: t`Plex`,
     jellyfin: t`Jellyfin`,
     emby: t`Emby`,
+    kodi: t`Kodi`,
   } as const;
 
   let subtitle: string | null = null;

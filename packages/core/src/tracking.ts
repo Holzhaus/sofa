@@ -37,7 +37,7 @@ import {
 import type { DisplayStatus } from "./display-status";
 import { getDisplayStatus } from "./display-status";
 
-type WatchSource = "manual" | "import" | "plex" | "jellyfin" | "emby";
+type WatchSource = "manual" | "import" | "plex" | "jellyfin" | "emby" | "kodi";
 
 /**
  * Options for logging a watch. `participantIds` are the users who watched;
