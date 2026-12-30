@@ -7,6 +7,7 @@ import {
 import { createLogger } from "@sofa/logger";
 import { getTvDetails } from "@sofa/tmdb/client";
 
+import { getDefaultParticipantIds } from "./groups";
 import { resolveMovieTmdbId, resolveShowTmdbId } from "./imports/resolve";
 import { getOrFetchTitleByTmdbId, refreshTvChildren } from "./metadata";
 import { logEpisodeWatch, logMovieWatch } from "./tracking";
@@ -264,7 +265,12 @@ export async function processWebhook(
         return { status: "ignored", message: "Duplicate watch" };
       }
 
-      logMovieWatch(userId, title.id, provider);
+      // As in the app, a shared title's followers watched too. Skip those who
+      // already have this watch, e.g. reported by their own player.
+      const participantIds = getDefaultParticipantIds(userId, title.id).filter(
+        (id) => !isDuplicateMovieWatch(id, title.id),
+      );
+      logMovieWatch(userId, title.id, provider, undefined, { participantIds });
       log.info(`Logged movie watch: "${event.title}" (TMDB ${tmdbId})`);
       logEvent(connectionId, event, "success");
       return { status: "success", message: `Logged watch for ${event.title}` };
@@ -338,7 +344,12 @@ export async function processWebhook(
         return { status: "ignored", message: "Duplicate watch" };
       }
 
-      logEpisodeWatch(userId, episode.id, provider);
+      // As in the app, a shared title's followers watched too. Skip those who
+      // already have this watch, e.g. reported by their own player.
+      const participantIds = getDefaultParticipantIds(userId, title.id).filter(
+        (id) => !isDuplicateEpisodeWatch(id, episode.id),
+      );
+      logEpisodeWatch(userId, episode.id, provider, undefined, { participantIds });
       log.info(
         `Logged episode watch: "${event.title}" S${resolved.seasonNumber}E${resolved.episodeNumber}`,
       );

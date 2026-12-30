@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { episodes } from "@sofa/db/schema";
+import { insertGroup, insertSharedTitle, setTitleFollower } from "@sofa/db/queries/groups";
+import { episodes, groupMembers, userEpisodeWatches, userMovieWatches } from "@sofa/db/schema";
 import {
   clearAllTables,
   insertIntegration,
   insertMovieWatch,
+  insertTitle,
   insertTvShow,
   insertUser,
   testDb,
@@ -467,7 +469,6 @@ describe("processWebhook", () => {
   });
 
   test("logs a movie watch on successful resolution", async () => {
-    const { insertTitle } = await import("@sofa/test/db");
     insertTitle({ id: "title-1", tmdbId: 27205, type: "movie", title: "Inception" });
     mockResolveMovieTmdbId.mockResolvedValue(27205);
     mockGetOrFetchTitleByTmdbId.mockResolvedValue({ id: "title-1" });
@@ -518,7 +519,6 @@ describe("processWebhook", () => {
     mockGetOrFetchTitleByTmdbId.mockResolvedValue({ id: "title-1" });
 
     // Seed a recent watch
-    const { insertTitle } = await import("@sofa/test/db");
     insertTitle({ id: "title-1", tmdbId: 27205, type: "movie", title: "Inception" });
     insertMovieWatch(userId, "title-1");
 
@@ -696,5 +696,123 @@ describe("processWebhook", () => {
 
     const result = await processWebhook(connectionId, userId, "plex", event);
     expect(result.status).toBe("error");
+  });
+});
+
+describe("processWebhook with a shared title", () => {
+  let connectionId: string;
+  let groupId: string;
+
+  beforeEach(() => {
+    insertUser("user-1");
+    insertUser("user-2");
+    connectionId = insertIntegration("user-1", "plex", "plex-token").id;
+    groupId = insertGroup("Couch", "user-1", new Date()).id;
+    testDb.insert(groupMembers).values({ groupId, userId: "user-2", joinedAt: new Date() }).run();
+  });
+
+  function setUpShow() {
+    const { titleId } = insertTvShow("tv-1", 1396, 1, 1);
+    mockResolveShowTmdbId.mockResolvedValue(1396);
+    mockGetOrFetchTitleByTmdbId.mockResolvedValue({ id: titleId });
+    return titleId;
+  }
+
+  function scrobbleEpisode() {
+    return processWebhook(connectionId, "user-1", "plex", {
+      provider: "plex",
+      mediaType: "episode",
+      title: "Pilot",
+      seasonNumber: 1,
+      episodeNumber: 1,
+    });
+  }
+
+  function episodeWatchers() {
+    return testDb
+      .select({ userId: userEpisodeWatches.userId })
+      .from(userEpisodeWatches)
+      .all()
+      .map((r) => r.userId)
+      .sort();
+  }
+
+  test("logs an episode for the followers too", async () => {
+    insertSharedTitle(groupId, setUpShow(), "user-1", new Date());
+
+    await scrobbleEpisode();
+
+    expect(episodeWatchers()).toEqual(["user-1", "user-2"]);
+  });
+
+  test("logs a movie for the followers too", async () => {
+    insertTitle({ id: "movie-1", tmdbId: 27205, type: "movie", title: "Inception" });
+    insertSharedTitle(groupId, "movie-1", "user-1", new Date());
+    mockResolveMovieTmdbId.mockResolvedValue(27205);
+    mockGetOrFetchTitleByTmdbId.mockResolvedValue({ id: "movie-1" });
+
+    await processWebhook(connectionId, "user-1", "plex", {
+      provider: "plex",
+      mediaType: "movie",
+      title: "Inception",
+      tmdbId: 27205,
+    });
+
+    const rows = testDb.select().from(userMovieWatches).all();
+    expect(rows.map((r) => r.userId).sort()).toEqual(["user-1", "user-2"]);
+  });
+
+  test("leaves out members who don't follow the title", async () => {
+    const titleId = setUpShow();
+    insertSharedTitle(groupId, titleId, "user-1", new Date());
+    setTitleFollower(groupId, titleId, "user-2", false);
+
+    await scrobbleEpisode();
+
+    expect(episodeWatchers()).toEqual(["user-1"]);
+  });
+
+  test("keeps a title that isn't shared personal", async () => {
+    setUpShow();
+
+    await scrobbleEpisode();
+
+    expect(episodeWatchers()).toEqual(["user-1"]);
+  });
+
+  test("does not log a follower twice when their player reported first", async () => {
+    insertSharedTitle(groupId, setUpShow(), "user-1", new Date());
+    const otherId = insertIntegration("user-2", "plex", "other-token").id;
+    await processWebhook(otherId, "user-2", "plex", {
+      provider: "plex",
+      mediaType: "episode",
+      title: "Pilot",
+      seasonNumber: 1,
+      episodeNumber: 1,
+    });
+
+    const result = await scrobbleEpisode();
+
+    expect(result.status).toBe("ignored");
+    expect(episodeWatchers()).toEqual(["user-1", "user-2"]);
+  });
+
+  test("does not repeat a follower's recent watch", async () => {
+    const titleId = setUpShow();
+    // user-2 watched it just before the show was shared.
+    const otherId = insertIntegration("user-2", "plex", "other-token").id;
+    await processWebhook(otherId, "user-2", "plex", {
+      provider: "plex",
+      mediaType: "episode",
+      title: "Pilot",
+      seasonNumber: 1,
+      episodeNumber: 1,
+    });
+    insertSharedTitle(groupId, titleId, "user-1", new Date());
+
+    const result = await scrobbleEpisode();
+
+    expect(result.status).toBe("success");
+    expect(episodeWatchers()).toEqual(["user-1", "user-2"]);
   });
 });
